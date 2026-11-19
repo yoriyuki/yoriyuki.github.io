@@ -62,6 +62,5 @@ esc=${esc//\"/\\\"}
        found { started = 1; print; next }
        NF { found = 1 }' "$draft"
 } > "$target"
-rm -- "$draft"
 
 echo "${target#"$root"/}"
