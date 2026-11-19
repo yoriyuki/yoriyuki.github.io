@@ -48,10 +48,6 @@ if [ "$lang" = en ] && [[ $slug != *-en ]]; then
 fi
 
 target=$root/_posts/$lang/$(date +%Y-%m-%d)-$slug.md
-if [ -e "$target" ]; then
-  echo "publish: $target already exists" >&2
-  exit 1
-fi
 
 esc=${title//\\/\\\\}
 esc=${esc//\"/\\\"}
