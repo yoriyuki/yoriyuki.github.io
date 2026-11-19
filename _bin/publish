@@ -1,0 +1,74 @@
+#!/bin/bash
+set -euo pipefail
+
+usage() {
+  echo "usage: _bin/publish [-e] [-s slug] draft" >&2
+  exit 2
+}
+
+lang=ja
+slug=
+while getopts "es:" opt; do
+  case $opt in
+    e) lang=en ;;
+    s) slug=$OPTARG ;;
+    *) usage ;;
+  esac
+done
+shift $((OPTIND - 1))
+[ $# -eq 1 ] || usage
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+drafts_dir=${DRAFTS_DIR:-$HOME/Factory/my-drafts/blog}
+
+draft=$1
+if [ ! -f "$draft" ]; then
+  if [ -f "$drafts_dir/$draft" ]; then
+    draft=$drafts_dir/$draft
+  elif [ -f "$drafts_dir/$draft.md" ]; then
+    draft=$drafts_dir/$draft.md
+  else
+    echo "publish: $1 not found (also looked in $drafts_dir)" >&2
+    exit 1
+  fi
+fi
+
+first=$(awk 'NF { print; exit }' "$draft" | sed 's/[[:space:]]*$//')
+case $first in
+  ---*)
+    echo "publish: $draft already has front matter" >&2
+    exit 1 ;;
+  '# '*)
+    title=${first#'# '} ;;
+  *)
+    echo "publish: the first line of $draft must be '# title'" >&2
+    exit 1 ;;
+esac
+
+[ -n "$slug" ] || slug=$(basename "$draft" .md)
+if ! LC_ALL=C grep -Eq '^[A-Za-z0-9_-]+$' <<<"$slug"; then
+  echo "publish: '$slug' cannot be used in a URL; give one with -s (letters, digits, - and _)" >&2
+  exit 1
+fi
+if [ "$lang" = en ] && [[ $slug != *-en ]]; then
+  slug=$slug-en
+fi
+
+target=$root/_posts/$lang/$(date +%Y-%m-%d)-$slug.md
+if [ -e "$target" ]; then
+  echo "publish: $target already exists" >&2
+  exit 1
+fi
+
+esc=${title//\\/\\\\}
+esc=${esc//\"/\\\"}
+
+{
+  printf -- '---\nlayout: post\ntitle: "%s"\nlast_modified:\n---\n\n' "$esc"
+  awk 'found && !started && !NF { next }
+       found { started = 1; print; next }
+       NF { found = 1 }' "$draft"
+} > "$target"
+rm -- "$draft"
+
+echo "${target#"$root"/}"
